@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0A0A0C">
+  <meta name="color-scheme" content="dark">
+  <title>APEX — Weekly Control</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">
+            <path d="M12 3L20.5 19H15.8L12 11.4L8.2 19H3.5L12 3Z"/>
+            <path d="M9.5 19H14.5" stroke-opacity="0.55"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <span class="brand-name">APEX</span>
+          <span class="brand-sub">WEEKLY CONTROL</span>
+        </div>
+      </div>
+      <div class="user-pill" id="userBadge">
+        <span class="user-dot" aria-hidden="true"></span>
+        <span id="userName">ELITE / 01</span>
+      </div>
+    </header>
+
+    <nav class="week-nav" aria-label="Выбор недели">
+      <button type="button" class="icon-btn" id="prevWeek" aria-label="Предыдущая неделя">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <button type="button" class="week-center" id="todayWeek" title="Вернуться на текущую неделю">
+        <span class="week-tag" id="weekTag">ТЕКУЩАЯ НЕДЕЛЯ</span>
+        <span class="week-range" id="weekRange">—</span>
+      </button>
+      <button type="button" class="icon-btn" id="nextWeek" aria-label="Следующая неделя">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+    </nav>
+
+    <main id="viewTasks" class="view">
+      <section class="hero-card" aria-label="Сводка дисциплины">
+        <div class="hero-main">
+          <div class="hero-copy">
+            <span class="kicker">DISCIPLINE SCORE</span>
+            <h1 class="hero-status" id="heroStatus">НЕДЕЛЯ ОТКРЫТА</h1>
+            <p class="hero-meta" id="heroMeta">Поставь цели и забери эту неделю.</p>
+          </div>
+          <div class="ring-wrap" aria-hidden="true">
+            <svg class="ring-svg" viewBox="0 0 88 88">
+              <circle class="ring-track" cx="44" cy="44" r="37"/>
+              <circle class="ring-fill" id="ringFill" cx="44" cy="44" r="37"/>
+            </svg>
+            <div class="ring-val"><span id="percentVal">0</span><small>%</small></div>
+          </div>
+        </div>
+
+        <div class="hero-stats">
+          <div class="mini-stat">
+            <span class="mini-label">ВСЕГО</span>
+            <strong id="statTotal">0</strong>
+          </div>
+          <div class="mini-divider" aria-hidden="true"></div>
+          <div class="mini-stat">
+            <span class="mini-label">СДЕЛАНО</span>
+            <strong class="text-gold" id="statDone">0</strong>
+          </div>
+          <div class="mini-divider" aria-hidden="true"></div>
+          <div class="mini-stat">
+            <span class="mini-label">ОСТАЛОСЬ</span>
+            <strong id="statLeft">0</strong>
+          </div>
+        </div>
+
+        <div class="linear-progress" aria-hidden="true">
+          <div class="linear-fill" id="linearBar"></div>
+        </div>
+      </section>
+
+      <section class="section" aria-label="Категории">
+        <div class="section-head">
+          <span class="section-title">НАПРАВЛЕНИЯ</span>
+          <button type="button" class="text-btn hidden" id="clearFilter">Сбросить фильтр</button>
+        </div>
+        <div class="cat-grid" id="catGrid"></div>
+      </section>
+
+      <section class="section" aria-label="Список целей">
+        <div class="section-head">
+          <span class="section-title" id="boardTitle">ЦЕЛИ НЕДЕЛИ</span>
+          <span class="section-count" id="boardCount">0</span>
+        </div>
+        <div class="task-list" id="taskList"></div>
+      </section>
+    </main>
+
+    <main id="viewCommand" class="view hidden">
+      <section class="glass-card">
+        <div class="section-head">
+          <span class="section-title">РАЗБОР НЕДЕЛИ</span>
+          <span class="save-badge" id="debriefSaved">АВТОСОХРАНЕНИЕ</span>
+        </div>
+        <p class="card-hint">Что сделал, где просел и что забираешь в следующую неделю.</p>
+        <textarea id="debriefInput" class="field-textarea" rows="5" placeholder="Главные победы, провалы и выводы недели..."></textarea>
+      </section>
+
+      <section class="glass-card">
+        <div class="section-head">
+          <span class="section-title">ИСТОРИЯ ДИСЦИПЛИНЫ</span>
+          <span class="section-count" id="historyCount">0 НЕД.</span>
+        </div>
+        <div class="history-list" id="historyList"></div>
+      </section>
+
+      <section class="glass-card">
+        <div class="section-head">
+          <span class="section-title">ШТАБ УПРАВЛЕНИЯ</span>
+          <span class="kicker-sm">COMMAND</span>
+        </div>
+        <div class="cmd-actions">
+          <button type="button" class="btn btn-gold-outline" id="carryBtn">
+            <span>Перенести незавершённое на след. неделю</span>
+            <span class="btn-arrow" aria-hidden="true">→</span>
+          </button>
+          <div class="cmd-row">
+            <button type="button" class="btn btn-ghost" id="copyBackupBtn">Скопировать бэкап</button>
+            <button type="button" class="btn btn-ghost" id="exportBtn">Скачать JSON</button>
+          </div>
+          <label class="btn btn-ghost file-btn" for="importInput">
+            <span>Восстановить из файла JSON</span>
+            <input id="importInput" type="file" accept="application/json" hidden>
+          </label>
+        </div>
+        <p class="storage-note" id="storageNote">Синхронизация: локальное хранилище</p>
+      </section>
+    </main>
+  </div>
+
+  <nav class="bottom-bar" aria-label="Навигация">
+    <button type="button" class="nav-item active" data-tab="tasks" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <span>Цели</span>
+    </button>
+
+    <button type="button" class="fab-add" id="openAddBtn" aria-label="Добавить новую цель">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+
+    <button type="button" class="nav-item" data-tab="command">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+      <span>Штаб</span>
+    </button>
+  </nav>
+
+  <!-- Стеклянная шторка создания / редактирования цели -->
+  <dialog id="taskDialog" class="sheet" closedby="any" aria-labelledby="sheetTitle">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h1 id="sheetTitle">Новая цель</h1>
+      <button type="button" class="icon-btn icon-btn-sm" id="closeTaskDialog" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <form id="taskForm" class="sheet-form">
+      <input type="hidden" id="editTaskId" value="">
+
+      <div class="field-group">
+        <label class="field-label" for="taskTitleInput">ЗАДАЧА ИЛИ РЕЗУЛЬТАТ</label>
+        <input id="taskTitleInput" class="field-input" type="text" maxlength="120" placeholder="Например: закрыть 3 тренировки по плану" required autofocus autocomplete="off">
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">НАПРАВЛЕНИЕ</span>
+        <div class="pill-grid" id="catPicker" role="radiogroup" aria-label="Выбор направления"></div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">ДЕНЬ НЕДЕЛИ</span>
+        <div class="day-pills" id="dayPicker" role="radiogroup" aria-label="Выбор дня недели"></div>
+      </div>
+
+      <label class="toggle-row">
+        <div class="toggle-text">
+          <span class="toggle-title">Главная цель недели</span>
+          <span class="toggle-sub">Выделит задачу золотой меткой FOCUS сверху списка</span>
+        </div>
+        <input type="checkbox" id="taskPriorityInput" class="toggle-input">
+        <span class="toggle-switch" aria-hidden="true"></span>
+      </label>
+
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-danger hidden" id="deleteInSheetBtn">Удалить</button>
+        <button type="submit" class="btn btn-gold" id="submitTaskBtn">Зафиксировать цель</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Диалог подтверждения -->
+  <dialog id="confirmDialog" class="modal-box" closedby="any" aria-labelledby="confirmTitle">
+    <h1 id="confirmTitle" class="modal-title">Подтверждение</h1>
+    <p id="confirmBody" class="modal-body"></p>
+    <form method="dialog" class="modal-actions">
+      <button type="submit" value="cancel" class="btn btn-ghost" autofocus>Отмена</button>
+      <button type="submit" value="confirm" class="btn btn-gold" id="confirmOkBtn">Подтвердить</button>
+    </form>
+  </dialog>
+
+  <!-- Тост в стиле Rime -->
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <span class="toast-icon" aria-hidden="true">✓</span>
+    <span class="toast-msg" id="toastMsg"></span>
+    <button type="button" class="toast-undo hidden" id="toastUndo">Отменить</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
