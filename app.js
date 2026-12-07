@@ -2,6 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'apex-weekly-v1';
+  const TOUR_KEY = 'apex-tour-done-v1';
   const CLOUD_PREFIX = 'apex_v1_';
   const CHUNK_SIZE = 3800;
   const RING_CIRCUMFERENCE = 2 * Math.PI * 37;
@@ -13,8 +14,7 @@
     { id: 'other', code: '04 / OTHER', name: 'Прочее' },
   ];
 
-  const DAYS = [
-    { id: '', short: 'Вся неделя', full: 'Вся неделя' },
+  const WEEKDAYS = [
     { id: 'Пн', short: 'Пн', full: 'Понедельник' },
     { id: 'Вт', short: 'Вт', full: 'Вторник' },
     { id: 'Ср', short: 'Ср', full: 'Среда' },
@@ -23,6 +23,39 @@
     { id: 'Сб', short: 'Сб', full: 'Суббота' },
     { id: 'Вс', short: 'Вс', full: 'Воскресенье' },
   ];
+
+  const DAY_PRESETS = {
+    all: [],
+    weekdays: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт'],
+    alt: ['Пн', 'Ср', 'Пт'],
+    weekend: ['Сб', 'Вс'],
+  };
+
+  function getTaskDays(task) {
+    if (Array.isArray(task.days)) return task.days;
+    if (task.day) return [task.day];
+    return [];
+  }
+
+  function formatTaskDays(days) {
+    if (!days || !days.length) return 'Вся неделя';
+    const ordered = WEEKDAYS.map((d) => d.id).filter((id) => days.includes(id));
+    if (ordered.length === 7) return 'Каждый день';
+    if (ordered.length === 5 && ordered.join(',') === 'Пн,Вт,Ср,Чт,Пт') return 'Будни (Пн–Пт)';
+    if (ordered.length === 2 && ordered.join(',') === 'Сб,Вс') return 'Выходные';
+    if (ordered.length === 1) {
+      const obj = WEEKDAYS.find((d) => d.id === ordered[0]);
+      return obj ? obj.full : ordered[0];
+    }
+    return ordered.join(' · ');
+  }
+
+  function firstDayIndex(task) {
+    const days = getTaskDays(task);
+    if (!days.length) return 99;
+    const idxs = days.map((id) => WEEKDAYS.findIndex((d) => d.id === id)).filter((i) => i >= 0);
+    return idxs.length ? Math.min(...idxs) : 99;
+  }
 
   const $ = (id) => document.getElementById(id);
 
@@ -111,10 +144,11 @@
     filterCat: null,
     tab: 'tasks',
     selectedCat: 'work',
-    selectedDay: '',
+    selectedDays: [],
     lastDeleted: null,
     toastTimer: null,
     debriefTimer: null,
+    tourIndex: -1,
   };
 
   function getWeek(key = state.weekKey) {
@@ -300,12 +334,9 @@
     const visible = state.filterCat ? tasks.filter((t) => t.cat === state.filterCat) : tasks;
     $('boardCount').textContent = String(visible.length);
 
-    const dayOrder = DAYS.map((d) => d.id);
     const sortTasks = (list) => [...list].sort((a, b) => {
       if (Boolean(b.priority) !== Boolean(a.priority)) return b.priority ? 1 : -1;
-      const da = a.day === '' ? 99 : dayOrder.indexOf(a.day);
-      const db = b.day === '' ? 99 : dayOrder.indexOf(b.day);
-      return da - db;
+      return firstDayIndex(a) - firstDayIndex(b);
     });
 
     const activeTasks = sortTasks(visible.filter((t) => !t.done));
@@ -321,7 +352,7 @@
     } else {
       const renderItem = (t) => {
         const catObj = CATEGORIES.find((c) => c.id === t.cat) || CATEGORIES[3];
-        const dayObj = DAYS.find((d) => d.id === t.day) || DAYS[0];
+        const dayText = formatTaskDays(getTaskDays(t));
         return `
           <article class="task-item ${t.done ? 'done' : ''} ${t.priority && !t.done ? 'priority' : ''}">
             <button type="button" class="check-btn" data-toggle="${t.id}" aria-label="${t.done ? 'Вернуть в работу' : 'Отметить выполненной'}">
@@ -332,7 +363,7 @@
               <div class="task-meta">
                 ${t.priority ? '<span class="badge badge-focus">FOCUS</span>' : ''}
                 <span class="badge">${catObj.name}</span>
-                <span>${dayObj.full}</span>
+                <span>${dayText}</span>
               </div>
             </div>
             <button type="button" class="task-del" data-del="${t.id}" aria-label="Удалить цель">
@@ -386,6 +417,11 @@
   }
 
   // Пикеры в шторке
+  function arraysEqual(a, b) {
+    if (a.length !== b.length) return false;
+    return a.every((v) => b.includes(v));
+  }
+
   function renderSheetPickers() {
     $('catPicker').innerHTML = CATEGORIES.map((c) => `
       <button type="button" class="choice-pill" role="radio" aria-checked="${state.selectedCat === c.id}" data-pick-cat="${c.id}">
@@ -393,11 +429,19 @@
       </button>
     `).join('');
 
-    $('dayPicker').innerHTML = DAYS.map((d) => `
-      <button type="button" class="day-pill" role="radio" aria-checked="${state.selectedDay === d.id}" data-pick-day="${d.id}">
-        ${d.short}
-      </button>
-    `).join('');
+    $('dayPicker').innerHTML = WEEKDAYS.map((d) => {
+      const pressed = state.selectedDays.includes(d.id);
+      return `
+        <button type="button" class="day-pill" aria-pressed="${pressed}" data-pick-day="${d.id}">
+          ${d.short}
+        </button>
+      `;
+    }).join('');
+
+    document.querySelectorAll('#dayPresets [data-preset]').forEach((btn) => {
+      const preset = DAY_PRESETS[btn.dataset.preset] || [];
+      btn.classList.toggle('active', arraysEqual(state.selectedDays, preset));
+    });
   }
 
   function openTaskSheet(task = null) {
@@ -407,7 +451,7 @@
       $('editTaskId').value = task.id;
       $('taskTitleInput').value = task.title;
       state.selectedCat = task.cat;
-      state.selectedDay = task.day || '';
+      state.selectedDays = [...getTaskDays(task)];
       $('taskPriorityInput').checked = Boolean(task.priority);
       $('submitTaskBtn').textContent = 'Сохранить изменения';
       $('deleteInSheetBtn').classList.remove('hidden');
@@ -416,7 +460,7 @@
       $('editTaskId').value = '';
       $('taskTitleInput').value = '';
       state.selectedCat = state.filterCat || 'work';
-      state.selectedDay = '';
+      state.selectedDays = [];
       $('taskPriorityInput').checked = false;
       $('submitTaskBtn').textContent = 'Зафиксировать цель';
       $('deleteInSheetBtn').classList.add('hidden');
@@ -556,10 +600,23 @@
       renderSheetPickers();
     };
 
+    $('dayPresets').onclick = (e) => {
+      const btn = e.target.closest('[data-preset]');
+      if (!btn) return;
+      state.selectedDays = [...(DAY_PRESETS[btn.dataset.preset] || [])];
+      haptic('select');
+      renderSheetPickers();
+    };
+
     $('dayPicker').onclick = (e) => {
       const btn = e.target.closest('[data-pick-day]');
       if (!btn) return;
-      state.selectedDay = btn.dataset.pickDay;
+      const day = btn.dataset.pickDay;
+      if (state.selectedDays.includes(day)) {
+        state.selectedDays = state.selectedDays.filter((d) => d !== day);
+      } else {
+        state.selectedDays = [...state.selectedDays, day];
+      }
       haptic('select');
       renderSheetPickers();
     };
@@ -569,6 +626,7 @@
       const title = $('taskTitleInput').value.trim();
       if (!title) return;
 
+      const orderedDays = WEEKDAYS.map((d) => d.id).filter((id) => state.selectedDays.includes(id));
       const editId = $('editTaskId').value;
       const w = getWeek();
       if (editId) {
@@ -576,7 +634,8 @@
         if (existing) {
           existing.title = title;
           existing.cat = state.selectedCat;
-          existing.day = state.selectedDay;
+          existing.days = orderedDays;
+          delete existing.day;
           existing.priority = $('taskPriorityInput').checked;
         }
         showToast('Цель обновлена');
@@ -585,7 +644,7 @@
           id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
           title,
           cat: state.selectedCat,
-          day: state.selectedDay,
+          days: orderedDays,
           priority: $('taskPriorityInput').checked,
           done: false,
         });
@@ -703,6 +762,177 @@
         showToast('Неверный формат файла');
       }
     };
+
+    // Повторный запуск обучения из Штаба
+    $('replayTourBtn').onclick = () => {
+      switchTab('tasks');
+      setTimeout(() => startTour(true), 200);
+    };
+
+    $('tourSkip').onclick = finishTour;
+    $('tourBackdrop').onclick = () => {
+      if (state.tourIndex >= 0) nextTourStep();
+    };
+    $('tourNext').onclick = nextTourStep;
+    window.addEventListener('resize', () => {
+      if (state.tourIndex >= 0) positionTourStep();
+    });
+    window.addEventListener('scroll', () => {
+      if (state.tourIndex >= 0) positionTourStep();
+    }, { passive: true });
+  }
+
+  // Мини-обучение (Spotlight Tour)
+  const TOUR_STEPS = [
+    {
+      selector: '#openAddBtn',
+      title: 'Создание цели',
+      desc: 'Это кнопка для создания целей. Выбирай направление, любые дни недели (хоть Пн+Вт или через день) и главный фокус.',
+      radius: 999,
+      pad: 7,
+    },
+    {
+      selector: '#catGrid',
+      title: 'Твои направления',
+      desc: 'Нажми на любую карточку — Работа, Учёба, Тренировки или Прочее — чтобы отфильтровать задачи и видеть прогресс по ней.',
+      radius: 16,
+      pad: 6,
+    },
+    {
+      selector: '.hero-card',
+      title: 'Индекс дисциплины',
+      desc: 'Главный показатель твоей недели. Закрывай цели — и процент выполнения растёт в реальном времени.',
+      radius: 22,
+      pad: 5,
+    },
+    {
+      selector: '.week-nav',
+      title: 'Переключение недель',
+      desc: 'Листай прошлые и будущие недели стрелками. Нажми на дату в центре, чтобы мгновенно вернуться в текущую.',
+      radius: 16,
+      pad: 5,
+    },
+    {
+      selector: '.nav-item[data-tab="command"]',
+      title: 'Штаб и итоги недели',
+      desc: 'Здесь разбор недели, история дисциплины, перенос незавершённых задач на следующую неделю и резервная копия.',
+      radius: 18,
+      pad: 6,
+    },
+  ];
+
+  function isTourDone() {
+    try {
+      return localStorage.getItem(TOUR_KEY) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function markTourDone() {
+    try {
+      localStorage.setItem(TOUR_KEY, '1');
+    } catch (_) {}
+  }
+
+  function startTour(force = false) {
+    if (!force && isTourDone()) return;
+    if (state.tab !== 'tasks') switchTab('tasks');
+    state.tourIndex = 0;
+    $('tourLayer').classList.remove('hidden');
+    showTourStep();
+  }
+
+  function finishTour() {
+    state.tourIndex = -1;
+    markTourDone();
+    $('tourLayer').classList.add('hidden');
+    haptic('impact', 'light');
+  }
+
+  function nextTourStep() {
+    haptic('select');
+    if (state.tourIndex + 1 >= TOUR_STEPS.length) {
+      finishTour();
+    } else {
+      state.tourIndex += 1;
+      showTourStep();
+    }
+  }
+
+  function showTourStep() {
+    const step = TOUR_STEPS[state.tourIndex];
+    const target = document.querySelector(step.selector);
+    if (!target) {
+      finishTour();
+      return;
+    }
+
+    $('tourStep').textContent = `${state.tourIndex + 1} / ${TOUR_STEPS.length}`;
+    $('tourTitle').textContent = step.title;
+    $('tourDesc').textContent = step.desc;
+    $('tourNext').textContent = state.tourIndex === TOUR_STEPS.length - 1 ? 'Поехали' : 'Далее →';
+    $('tourDots').innerHTML = TOUR_STEPS.map((_, i) => `<span class="tour-dot ${i === state.tourIndex ? 'active' : ''}"></span>`).join('');
+
+    const rect = target.getBoundingClientRect();
+    const isFixed = Boolean(target.closest('.bottom-bar'));
+    if (!isFixed && (rect.top < 70 || rect.bottom > window.innerHeight - 180)) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(positionTourStep, 300);
+    } else {
+      positionTourStep();
+    }
+  }
+
+  function positionTourStep() {
+    if (state.tourIndex < 0) return;
+    const step = TOUR_STEPS[state.tourIndex];
+    const target = document.querySelector(step.selector);
+    if (!target) return;
+
+    const r = target.getBoundingClientRect();
+    const pad = step.pad || 6;
+    const spot = $('tourSpotlight');
+    const sx = r.left - pad;
+    const sy = r.top - pad;
+    const sw = r.width + pad * 2;
+    const sh = r.height + pad * 2;
+
+    spot.style.left = `${sx}px`;
+    spot.style.top = `${sy}px`;
+    spot.style.width = `${sw}px`;
+    spot.style.height = `${sh}px`;
+    spot.style.borderRadius = `${step.radius}px`;
+
+    const card = $('tourCard');
+    const cw = card.offsetWidth || Math.min(window.innerWidth - 32, 336);
+    const ch = card.offsetHeight || 175;
+    const gap = 42;
+    const margin = 16;
+
+    const spaceAbove = sy - margin;
+    const spaceBelow = window.innerHeight - (sy + sh) - margin;
+    const placeAbove = spaceAbove > ch + gap || spaceAbove > spaceBelow;
+
+    let cardTop = placeAbove ? sy - ch - gap : sy + sh + gap;
+    cardTop = Math.max(margin, Math.min(window.innerHeight - ch - margin, cardTop));
+
+    let cardLeft = sx + sw / 2 - cw / 2;
+    cardLeft = Math.max(margin, Math.min(window.innerWidth - cw - margin, cardLeft));
+
+    card.style.left = `${cardLeft}px`;
+    card.style.top = `${cardTop}px`;
+
+    // Золотая изогнутая стрелочка от карточки прямо к подсвеченному элементу
+    const startX = cardLeft + cw / 2;
+    const startY = placeAbove ? cardTop + ch + 4 : cardTop - 4;
+    const endX = Math.max(sx + 14, Math.min(sx + sw - 14, sx + sw / 2));
+    const endY = placeAbove ? sy - 8 : sy + sh + 8;
+    const midY = (startY + endY) / 2;
+    const curveOffset = Math.abs(endX - startX) < 18 ? 18 : 0;
+
+    const d = `M ${startX.toFixed(1)} ${startY.toFixed(1)} Q ${(startX + curveOffset).toFixed(1)} ${midY.toFixed(1)}, ${endX.toFixed(1)} ${endY.toFixed(1)}`;
+    $('tourArrowPath').setAttribute('d', d);
   }
 
   // Старт
@@ -712,4 +942,7 @@
   bindEvents();
   render();
   loadCloud();
+  if (!isTourDone()) {
+    setTimeout(() => startTour(false), 450);
+  }
 })();

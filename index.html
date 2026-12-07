@@ -14,6 +14,7 @@
 </head>
 <body>
   <div class="ambient-glow" aria-hidden="true"></div>
+  <div class="ambient-grid" aria-hidden="true"></div>
 
   <div class="app">
     <header class="topbar">
@@ -140,6 +141,7 @@
             <span>Восстановить из файла JSON</span>
             <input id="importInput" type="file" accept="application/json" hidden>
           </label>
+          <button type="button" class="btn btn-ghost" id="replayTourBtn">Пройти обучение заново</button>
         </div>
         <p class="storage-note" id="storageNote">Синхронизация: локальное хранилище</p>
       </section>
@@ -186,8 +188,17 @@
       </div>
 
       <div class="field-group">
-        <span class="field-label">ДЕНЬ НЕДЕЛИ</span>
-        <div class="day-pills" id="dayPicker" role="radiogroup" aria-label="Выбор дня недели"></div>
+        <div class="field-head-row">
+          <span class="field-label">ДНИ НЕДЕЛИ</span>
+          <span class="field-sub-hint">Можно выбрать несколько</span>
+        </div>
+        <div class="day-presets" id="dayPresets">
+          <button type="button" class="preset-chip" data-preset="all">Вся неделя</button>
+          <button type="button" class="preset-chip" data-preset="weekdays">Будни</button>
+          <button type="button" class="preset-chip" data-preset="alt">Через день</button>
+          <button type="button" class="preset-chip" data-preset="weekend">Выходные</button>
+        </div>
+        <div class="day-grid" id="dayPicker" role="group" aria-label="Выбор дней недели"></div>
       </div>
 
       <label class="toggle-row">
@@ -221,6 +232,32 @@
     <span class="toast-icon" aria-hidden="true">✓</span>
     <span class="toast-msg" id="toastMsg"></span>
     <button type="button" class="toast-undo hidden" id="toastUndo">Отменить</button>
+  </div>
+
+  <!-- Мини-обучение (Spotlight Tour) -->
+  <div class="tour-layer hidden" id="tourLayer" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+    <div class="tour-backdrop-click" id="tourBackdrop"></div>
+    <div class="tour-spotlight" id="tourSpotlight" aria-hidden="true"></div>
+    <svg class="tour-arrow-svg" id="tourArrowSvg" aria-hidden="true">
+      <defs>
+        <marker id="tourArrowHead" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+          <path d="M1 1.5L10.5 6L1 10.5" fill="none" stroke="#F0D69A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+      <path id="tourArrowPath" fill="none" stroke="#F0D69A" stroke-width="2" stroke-linecap="round" stroke-dasharray="4 4" marker-end="url(#tourArrowHead)"/>
+    </svg>
+    <div class="tour-card" id="tourCard">
+      <div class="tour-top">
+        <span class="tour-step" id="tourStep">1 / 5</span>
+        <button type="button" class="tour-skip" id="tourSkip">Пропустить</button>
+      </div>
+      <h2 class="tour-title" id="tourTitle"></h2>
+      <p class="tour-desc" id="tourDesc"></p>
+      <div class="tour-footer">
+        <div class="tour-dots" id="tourDots"></div>
+        <button type="button" class="btn btn-gold tour-next" id="tourNext">Далее →</button>
+      </div>
+    </div>
   </div>
 
   <script src="app.js"></script>
